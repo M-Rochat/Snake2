@@ -1,5 +1,5 @@
 import pygame
-from config import (
+from .config import (
     SCREEN_WIDTH,
     SCREEN_HEIGHT,
     CELL_SIZE,

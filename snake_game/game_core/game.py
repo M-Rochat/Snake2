@@ -1,11 +1,11 @@
 import sys
 from enum import Enum, auto
 
-from snake import Snake
-from food import Food
-from renderer import Renderer
-from input_handler import InputHandler, Action, DIRECTION_VECTORS
-from config import FPS
+from .snake import Snake
+from .food import Food
+from .renderer import Renderer
+from .input_handler import InputHandler, Action, DIRECTION_VECTORS
+from .config import FPS
 
 
 class _State(Enum):

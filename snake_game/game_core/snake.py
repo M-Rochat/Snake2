@@ -1,4 +1,4 @@
-from config import GRID_WIDTH, GRID_HEIGHT, INITIAL_LENGTH
+from .config import GRID_WIDTH, GRID_HEIGHT, INITIAL_LENGTH
 
 
 class Snake:
