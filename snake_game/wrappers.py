@@ -8,7 +8,7 @@ class DirectionRewardShaping(gym.Wrapper):
     penalty for moving away.  Helps early exploration.
     """
 
-    def __init__(self, env, approach_reward=0.01, retreat_penalty=-0.01):
+    def __init__(self, env, approach_reward=0.002, retreat_penalty=-0.002):
         super().__init__(env)
         self.approach_reward = approach_reward
         self.retreat_penalty = retreat_penalty
