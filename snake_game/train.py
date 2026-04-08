@@ -26,7 +26,7 @@ def parse_args():
     p.add_argument("--n-epochs", type=int, default=4)
     p.add_argument("--batch-size", type=int, default=64)
     p.add_argument("--lr", type=float, default=2.5e-4)
-    p.add_argument("--gamma", type=float, default=0.98)
+    p.add_argument("--gamma", type=float, default=0.95)
     p.add_argument("--gae-lambda", type=float, default=0.95)
     p.add_argument("--clip-eps", type=float, default=0.2)
     p.add_argument("--entropy-coef", type=float, default=0.01)

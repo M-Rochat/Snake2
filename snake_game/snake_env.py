@@ -15,7 +15,7 @@ class SnakeEnv(gym.Env):
         OBS_H = 2*GRID_HEIGHT - 1, OBS_W = 2*GRID_WIDTH - 1.
         The grid is always centred on the snake's head.
 
-        Ch 0: out-of-map (1.0 if the cell is outside the game grid)
+        Ch 0: in-map (1.0 if the cell is inside the game grid)
         Ch 1: apple position (binary)
         Ch 2: snake body mask (binary, excludes head and tail)
         Ch 3: body position gradient (Uniform gradient: 0 at tail, 1 at head (excluding head/tail))
@@ -55,7 +55,7 @@ class SnakeEnv(gym.Env):
         self.action_space = spaces.Discrete(4)
         self.observation_space = spaces.Box(
             low=0.0,
-            high=float(max(1.0, (GRID_WIDTH * GRID_HEIGHT - 2) * 0.1)),
+            high=1.0,
             shape=(self.NUM_CHANNELS, self.OBS_H, self.OBS_W),
             dtype=np.float32,
         )
@@ -104,10 +104,8 @@ class SnakeEnv(gym.Env):
         self._steps_since_food += 1
 
         terminated = False
-        reward = -0.001  # small time penalty to encourage efficiency
 
-        if reversed_action:
-            reward -= 0.5  # penalty for attempting a 180-degree reversal
+        reward = 0.0
 
         # Check collisions
         if self.snake.has_wall_collision() or self.snake.has_self_collision():
@@ -118,7 +116,10 @@ class SnakeEnv(gym.Env):
             self.food.respawn(occupied=set(self.snake.segments))
             self.score += 1
             self._steps_since_food = 0
-            reward = 1.0 + 0.05 * (len(self.snake.segments) - INITIAL_LENGTH)
+            reward = 1.0
+
+        if reversed_action:
+            reward -= 0.5  # penalty for attempting a 180-degree reversal
 
         # Truncate if snake idles too long
         truncated = self._steps_since_food >= self.max_steps_without_food
@@ -155,10 +156,10 @@ class SnakeEnv(gym.Env):
         cx = GRID_WIDTH - 1   # center column in obs grid
         cy = GRID_HEIGHT - 1  # center row in obs grid
 
-        # Ch 0: out-of-map mask (vectorised)
+        # Ch 0: in-map mask (vectorised)
         wx = self._obs_ox - cx + hx
         wy = self._obs_oy - cy + hy
-        obs[0] = ((wx < 0) | (wx >= GRID_WIDTH) | (wy < 0) | (wy >= GRID_HEIGHT)).astype(np.float32)
+        obs[0] = ((wx >= 0) & (wx < GRID_WIDTH) & (wy >= 0) & (wy < GRID_HEIGHT)).astype(np.float32)
 
         # Helper to check if obs-space indices are in bounds
         def _in_obs(oy, ox):
@@ -181,7 +182,7 @@ class SnakeEnv(gym.Env):
                 if _in_obs(oy, ox):
                     obs[2, oy, ox] = 1.0
                     # Uniform gradient: 0 at tail, 1 at head (excluding head/tail)
-                    obs[3, oy, ox] = (idx - 1) / (n - 2) if n > 2 else 0.0
+                    obs[3, oy, ox] = (n - 1 - idx) / (n - 1)
 
         return obs
 

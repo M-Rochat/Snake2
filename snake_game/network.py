@@ -52,13 +52,17 @@ class ActorCritic(nn.Module):
 
 
         self.actor = nn.Sequential(
-            nn.Linear(flat_size, 256),
+            nn.Linear(flat_size, 512),
+            nn.ReLU(),
+            nn.Linear(512, 256),
             nn.ReLU(),
             nn.Linear(256, n_actions),
         )
 
         self.critic = nn.Sequential(
-            nn.Linear(flat_size, 256),
+            nn.Linear(flat_size, 512),
+            nn.ReLU(),
+            nn.Linear(512, 256),
             nn.ReLU(),
             nn.Linear(256, 1),
         )
