@@ -79,13 +79,51 @@ class PPOAgent:
         """Pick an action given a single numpy observation. Returns (action, log_prob, value)."""
         obs = torch.from_numpy(obs_np).unsqueeze(0).to(self.device)
         logits, value = self.model(obs)
+
+        # Mask out logits for actions that would kill the snake
+        invalid_actions = self.get_invalid_actions(obs_np)
+        if invalid_actions is not None and 4 > len(invalid_actions) > 0:
+            logits = logits.clone()
+            logits[0, invalid_actions] = float('-inf')
+
         dist = Categorical(logits=logits)
         action = dist.sample()
+        log_prob = dist.log_prob(action)
         return (
             action.item(),
-            dist.log_prob(action).item(),
+            log_prob.item(),
             value.item(),
         )
+
+    def get_invalid_actions(self, obs_np):
+        """
+        Returns a list of action indices that would kill the snake (wall or self collision).
+        obs_np: numpy array of shape (4, OBS_H, OBS_W)
+        """
+        # Action -> (dx, dy)
+        _ACTION_TO_DIR = {
+            0: (0, -1),   # UP
+            1: (0, 1),    # DOWN
+            2: (-1, 0),   # LEFT
+            3: (1, 0),    # RIGHT
+        }
+
+        obs = obs_np
+        _, obs_h, obs_w = obs.shape
+        center_x, center_y = obs_w // 2, obs_h // 2
+
+        invalid_actions = []
+        for action, (dx, dy) in _ACTION_TO_DIR.items():
+            nx, ny = center_x + dx, center_y + dy
+            # Check wall (ch 0 == 0)
+            if obs[0, ny, nx] == 0.0:
+                invalid_actions.append(action)
+                continue
+            # Check self collision (ch 2 == 1)
+            if obs[2, ny, nx] == 1.0:
+                invalid_actions.append(action)
+                continue
+        return invalid_actions
 
 
     @torch.no_grad()

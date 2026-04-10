@@ -4,7 +4,7 @@ from gymnasium import spaces
 
 from game_core.snake import Snake
 from game_core.food import Food
-from game_core.config import GRID_WIDTH, GRID_HEIGHT, INITIAL_LENGTH
+from game_core.config import GRID_WIDTH, GRID_HEIGHT
 
 
 class SnakeEnv(gym.Env):
@@ -19,6 +19,7 @@ class SnakeEnv(gym.Env):
         Ch 1: apple position (binary)
         Ch 2: snake body mask (binary, excludes head and tail)
         Ch 3: body position gradient (Uniform gradient: 0 at tail, 1 at head (excluding head/tail))
+        Ch 4: snake head position (binary)
 
     Action space: Discrete(4)
         - 0 = UP
@@ -33,7 +34,7 @@ class SnakeEnv(gym.Env):
          0.0  otherwise
     """
 
-    NUM_CHANNELS = 4
+    NUM_CHANNELS = 5
     OBS_H = 2 * GRID_HEIGHT - 1
     OBS_W = 2 * GRID_WIDTH - 1
 
@@ -110,7 +111,7 @@ class SnakeEnv(gym.Env):
         # Check collisions
         if self.snake.has_wall_collision() or self.snake.has_self_collision():
             terminated = True
-            reward = -1.0
+            reward = -2.0
         elif self.snake.head == self.food.position:
             self.snake.grow(tail)
             self.food.respawn(occupied=set(self.snake.segments))
@@ -183,6 +184,8 @@ class SnakeEnv(gym.Env):
                     obs[2, oy, ox] = 1.0
                     # Uniform gradient: 0 at tail, 1 at head (excluding head/tail)
                     obs[3, oy, ox] = (n - 1 - idx) / (n - 1)
+        # Ch 4: head position
+        obs[4, cy, cx] = 1.0
 
         return obs
 

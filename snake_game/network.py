@@ -22,19 +22,22 @@ class ActorCritic(nn.Module):
 
     def __init__(self, in_channels, n_actions, grid_h, grid_w):
         super().__init__()
-
+        # 29x29
         self.conv1 = nn.Sequential(
-            nn.Conv2d(in_channels, 16, kernel_size=3, stride=2, padding=1),
+            nn.Conv2d(in_channels, 32, kernel_size=5, stride=1),
             nn.ReLU(),
         )
+        # 25x25
         self.conv2 = nn.Sequential(
-            nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1),
+            nn.Conv2d(32, 32, kernel_size=5, stride=2),
             nn.ReLU(),
         )
+        # 11x11
         self.conv3 = nn.Sequential(
-            nn.Conv2d(32, 32, kernel_size=3, stride=2, padding=1),
+            nn.Conv2d(32, 32, kernel_size=3, stride=2),
             nn.ReLU(),
         )
+        # 5x5
 
         # Compute flattened size from the multi-scale crops
         k = self.CROP
@@ -44,8 +47,7 @@ class ActorCritic(nn.Module):
             f2 = self.conv2(f1)
             f3 = self.conv3(f2)
             flat_size = (
-                in_channels * k * k
-                + f1.shape[1] * k * k
+                f1.shape[1] * k * k
                 + f2.shape[1] * k * k
                 + f3.shape[1] * f3.shape[2] * f3.shape[3]
             )
@@ -91,10 +93,9 @@ class ActorCritic(nn.Module):
         x: (B, C, H, W) observation tensor
         """
         k = self.CROP
-        crops = [self._center_crop(x, k).flatten(start_dim=1)]
-
+        
         f1 = self.conv1(x)
-        crops.append(self._center_crop(f1, k).flatten(start_dim=1))
+        crops = [self._center_crop(f1, k).flatten(start_dim=1)]
 
         f2 = self.conv2(f1)
         crops.append(self._center_crop(f2, k).flatten(start_dim=1))
@@ -104,5 +105,5 @@ class ActorCritic(nn.Module):
 
         features = torch.cat(crops, dim=1)
         logits = self.actor(features)
-        value = self.critic(features.detach())
+        value = self.critic(features)
         return logits, value

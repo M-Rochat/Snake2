@@ -69,6 +69,7 @@ class Frame:
     value: float            # value estimate
     action: int             # chosen action
     score: int
+    invalid_actions: list   # invalid actions
     snake_length: int
     reward: float
 
@@ -82,7 +83,7 @@ def parse_args():
     return p.parse_args()
 
 
-def _record_episode(agent, device):
+def _record_episode(agent : PPOAgent, device):
     """Run one episode and return a list of Frame objects."""
     env = SnakeEnv()
     obs, _ = env.reset()
@@ -90,13 +91,23 @@ def _record_episode(agent, device):
     done = False
 
     while not done:
+
+        agent.select_action(obs)
+
         with torch.no_grad():
             obs_t = torch.from_numpy(obs).unsqueeze(0).to(device)
+
             logits, value = agent.model(obs_t)
+
+            invalid_actions = agent.get_invalid_actions(obs_t.cpu().numpy()[0])
+            if invalid_actions is not None and 4 > len(invalid_actions) > 0:
+                logits[0, invalid_actions] = float('-inf')
+
             dist = torch.distributions.Categorical(logits=logits)
             action = dist.sample().item()
             probs = torch.softmax(logits, dim=-1).squeeze(0).cpu().numpy()
             val = value.item()
+
 
         obs, reward, terminated, truncated, info = env.step(action)
         done = terminated or truncated
@@ -110,6 +121,7 @@ def _record_episode(agent, device):
             score=info["score"],
             snake_length=info["snake_length"],
             reward=reward,
+            invalid_actions=invalid_actions
         ))
 
     env.close()
@@ -356,9 +368,14 @@ class Visualizer:
         panel.blit(txt, (x_pad, y)); y += 28
 
         bar_max_w = PANEL_WIDTH - 2 * x_pad - 100
+
+
+        BAR_COLOR_INVALID = (220, 60, 60)
+
         for i in range(4):
             is_chosen = (i == frame.action)
-            label_color = BAR_COLOR_ACTIVE if is_chosen else TEXT_COLOR
+            is_invalid = i in frame.invalid_actions
+            label_color = BAR_COLOR_ACTIVE if is_chosen else (BAR_COLOR_INVALID if is_invalid else TEXT_COLOR)
             marker = "▸ " if is_chosen else "  "
             label = f"{marker}{ACTION_LABELS[i]}"
             txt = self.font_small.render(label, True, label_color)
@@ -368,7 +385,12 @@ class Visualizer:
             bar_y = y + 2
             bar_h = 16
             bar_w = int(frame.probs[i] * bar_max_w)
-            color = BAR_COLOR_ACTIVE if is_chosen else BAR_COLOR_IDLE
+            if is_chosen:
+                color = BAR_COLOR_ACTIVE
+            elif is_invalid:
+                color = BAR_COLOR_INVALID
+            else:
+                color = BAR_COLOR_IDLE
             pygame.draw.rect(panel, (40, 40, 55), (bar_x, bar_y, bar_max_w, bar_h))
             pygame.draw.rect(panel, color, (bar_x, bar_y, bar_w, bar_h))
 
