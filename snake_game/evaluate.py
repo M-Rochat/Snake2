@@ -1,28 +1,28 @@
 """
-Watch a trained PPO agent play Snake.
+Watch a trained DQN / DDQN agent play Snake.
 
 Usage:
-    python evaluate.py                                   # defaults
-    python evaluate.py --checkpoint checkpoints/snake_ppo.pt --episodes 5
-    python evaluate.py --no-render                       # headless stats only
+    python evaluate.py                                         # defaults
+    python evaluate.py --checkpoint checkpoints/snake_dqn.pt
+    python evaluate.py --episodes 20 --no-render
 """
 
 import argparse
+
 import numpy as np
 import torch
 
 from wrappers import make_env
-from ppo_agent import PPOAgent
+from dqn_agent import DQNAgent
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="Evaluate a trained Snake PPO agent")
-    p.add_argument("--checkpoint", type=str, default="checkpoints/snake_ppo.pt")
+    p = argparse.ArgumentParser(description="Evaluate a trained Snake DQN/DDQN agent")
+    p.add_argument("--checkpoint", type=str, default="checkpoints/snake_dqn.pt")
     p.add_argument("--episodes", type=int, default=10)
     p.add_argument("--device", type=str, default="cpu")
     p.add_argument("--render", action="store_true", default=True)
     p.add_argument("--no-render", dest="render", action="store_false")
-    p.add_argument("--fps", type=int, default=10, help="Playback FPS when rendering")
     return p.parse_args()
 
 
@@ -33,9 +33,9 @@ def evaluate(args):
     obs_shape = env.observation_space.shape
     n_actions = env.action_space.n
 
-    agent = PPOAgent(obs_shape=obs_shape, n_actions=n_actions, device=args.device)
+    agent = DQNAgent(obs_shape=obs_shape, n_actions=n_actions, device=args.device)
     agent.load(args.checkpoint)
-    agent.model.eval()
+    agent.online_net.eval()
 
     scores = []
     lengths = []
@@ -49,8 +49,7 @@ def evaluate(args):
         while not done:
             with torch.no_grad():
                 obs_t = torch.from_numpy(obs).unsqueeze(0).to(agent.device)
-                logits, _ = agent.model(obs_t)
-                action = logits.argmax(dim=-1).item()
+                action = agent.online_net(obs_t).argmax(dim=1).item()
 
             obs, reward, terminated, truncated, info = env.step(action)
             total_reward += reward
