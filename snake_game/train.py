@@ -12,7 +12,7 @@ import argparse
 import csv
 import os
 import time
-
+import torch
 import numpy as np
 
 from wrappers import make_env
@@ -21,19 +21,31 @@ from dqn_agent import DQNAgent
 
 def parse_args():
     p = argparse.ArgumentParser(description="Train DQN/DDQN on Snake")
-    p.add_argument("--algo", type=str, default="dqn", choices=["dqn", "ddqn"])
+    p.add_argument("--algo", type=str, default="ddqn", choices=["dqn", "ddqn"])
     p.add_argument("--total-timesteps", type=int, default=1_000_000)
     p.add_argument("--lr", type=float, default=1e-4)
-    p.add_argument("--gamma", type=float, default=0.99)
+    p.add_argument("--gamma", type=float, default=0.90)
     p.add_argument("--batch-size", type=int, default=64)
     p.add_argument("--buffer-capacity", type=int, default=100_000)
     p.add_argument("--eps-start", type=float, default=1.0)
-    p.add_argument("--eps-end", type=float, default=0.05)
+    p.add_argument("--eps-end", type=float, default=0.01)
     p.add_argument("--eps-decay-steps", type=int, default=200_000)
     p.add_argument("--target-update-every", type=int, default=1_000)
     p.add_argument("--learn-start", type=int, default=10_000,
                    help="Minimum buffer size before learning begins")
-    p.add_argument("--device", type=str, default="cpu")
+    p.add_argument("--per", action="store_true", default=True,
+                   help="Enable Prioritized Experience Replay (PER / Rainbow)")
+    p.add_argument("--per-alpha", type=float, default=0.6,
+                   help="PER priority exponent α (0=uniform)")
+    p.add_argument("--per-beta-start", type=float, default=0.4,
+                   help="PER IS-weight exponent β start (annealed to 1.0)")
+    p.add_argument("--per-beta-steps", type=int, default=200_000,
+                   help="Steps over which β is annealed to 1.0")
+    p.add_argument("--per-eps", type=float, default=1e-6,
+                   help="PER small constant added to |TD-error| for non-zero priorities")
+    p.add_argument("--n-step", type=int, default=3,
+                   help="Multi-step return length (1 = standard 1-step, 3 typical for Rainbow)")
+    p.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--reward-shaping", action="store_true", default=True)
     p.add_argument("--no-reward-shaping", dest="reward_shaping", action="store_false")
     p.add_argument("--save-path", type=str, default="checkpoints/snake_dqn.pt")
@@ -64,6 +76,12 @@ def train(args):
         eps_decay_steps=args.eps_decay_steps,
         target_update_every=args.target_update_every,
         learn_start=args.learn_start,
+        use_per=args.per,
+        per_alpha=args.per_alpha,
+        per_beta_start=args.per_beta_start,
+        per_beta_steps=args.per_beta_steps,
+        per_eps=args.per_eps,
+        n_step=args.n_step,
     )
 
     if args.resume:
@@ -97,6 +115,10 @@ def train(args):
     start_time = time.time()
 
     algo_name = "DDQN" if args.algo == "ddqn" else "DQN"
+    if args.per:
+        algo_name += "+PER"
+    if args.n_step > 1:
+        algo_name += f"+{args.n_step}step"
     print(f"Training {algo_name} on Snake | device={args.device} | total_timesteps={args.total_timesteps}")
     print(f"Obs: {obs_shape} | Actions: {n_actions} | learn_start={args.learn_start}")
     print("-" * 80)

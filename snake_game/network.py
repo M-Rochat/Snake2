@@ -48,7 +48,14 @@ class QNetwork(nn.Module):
                 + f3.shape[1] * f3.shape[2] * f3.shape[3]
             )
 
-        self.head = nn.Sequential(
+        self.value_stream = nn.Sequential(
+            nn.Linear(flat_size, 512),
+            nn.ReLU(),
+            nn.Linear(512, 256),
+            nn.ReLU(),
+            nn.Linear(256, 1),
+        )
+        self.advantage_stream = nn.Sequential(
             nn.Linear(flat_size, 512),
             nn.ReLU(),
             nn.Linear(512, 256),
@@ -81,4 +88,7 @@ class QNetwork(nn.Module):
             self._center_crop(f2, k).flatten(1),
             f3.flatten(1),
         ], dim=1)
-        return self.head(features)
+        value = self.value_stream(features)
+        advantage = self.advantage_stream(features)
+        q_values = value + (advantage - advantage.mean(dim=1, keepdim=True))
+        return q_values

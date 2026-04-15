@@ -317,46 +317,89 @@ class Visualizer:
         y += 12
 
         # ── Q-values ──
-        txt = self.font.render("Q-values Q(s,a)", True, TEXT_COLOR)
+        txt = self.font.render("Q-values  Q(s,a)", True, TEXT_COLOR)
         panel.blit(txt, (x_pad, y)); y += 28
 
         q = frame.q_values
-        q_min, q_max = q.min(), q.max()
-        q_range = max(q_max - q_min, 1e-6)
-        bar_max_w = PANEL_WIDTH - 2 * x_pad - 100
+        q_mean = q.mean()
+        advantage = q - q_mean  # A(s,a) = Q(s,a) - mean Q
+
+        # Zero-centred bars: scale so the largest |Q| fills half the bar area
+        bar_total_w = PANEL_WIDTH - 2 * x_pad
+        bar_half_w = bar_total_w // 2
+        q_abs_max = max(abs(q).max(), 1e-6)
+        adv_abs_max = max(abs(advantage).max(), 1e-6)
+
+        BAR_POS = (80, 200, 120)   # green  – positive
+        BAR_NEG = (220, 60, 60)    # red    – negative
+        BAR_CHOSEN_BORDER = (255, 230, 80)  # gold border for chosen action
+        BAR_TRACK = (40, 40, 55)
+
+        row_h = 44  # height reserved per action
 
         for i in range(4):
             is_chosen = (i == frame.action)
-            label_color = BAR_COLOR_ACTIVE if is_chosen else TEXT_COLOR
-            marker = "▸ " if is_chosen else "  "
-            txt = self.font_small.render(f"{marker}{ACTION_LABELS[i]}", True, label_color)
-            panel.blit(txt, (x_pad, y))
+            label_color = BAR_CHOSEN_BORDER if is_chosen else TEXT_COLOR
+            marker = "▸" if is_chosen else " "
 
-            bar_x = x_pad + 110
-            bar_y = y + 2
-            bar_h = 16
-            bar_w = int(((q[i] - q_min) / q_range) * bar_max_w)
-            pygame.draw.rect(panel, (40, 40, 55), (bar_x, bar_y, bar_max_w, bar_h))
-            pygame.draw.rect(panel, BAR_COLOR_ACTIVE if is_chosen else BAR_COLOR_IDLE,
-                             (bar_x, bar_y, bar_w, bar_h))
+            # --- label row ---
+            label_surf = self.font_small.render(
+                f"{marker} {ACTION_LABELS[i]}", True, label_color
+            )
+            panel.blit(label_surf, (x_pad, y))
 
-            q_txt = self.font_small.render(f"{q[i]:+.2f}", True, label_color)
-            panel.blit(q_txt, (bar_x + bar_max_w + 6, y))
-            y += 24
+            # Q value (right-aligned in label row)
+            q_val_color = VALUE_COLOR_POS if q[i] >= 0 else VALUE_COLOR_NEG
+            qv_surf = self.font_small.render(f"Q={q[i]:+.3f}", True, q_val_color)
+            panel.blit(qv_surf, (PANEL_WIDTH - x_pad - qv_surf.get_width(), y))
+            y += 18
 
-        y += 16
+            # --- zero-centred Q bar ---
+            track_rect = pygame.Rect(x_pad, y, bar_total_w, 10)
+            pygame.draw.rect(panel, BAR_TRACK, track_rect, border_radius=3)
+            # zero line
+            zero_x = x_pad + bar_half_w
+            pygame.draw.line(panel, (100, 100, 120), (zero_x, y), (zero_x, y + 10))
+
+            bar_len = int((abs(q[i]) / q_abs_max) * bar_half_w)
+            bar_color = BAR_POS if q[i] >= 0 else BAR_NEG
+            if q[i] >= 0:
+                bar_rect = pygame.Rect(zero_x, y, bar_len, 10)
+            else:
+                bar_rect = pygame.Rect(zero_x - bar_len, y, bar_len, 10)
+            pygame.draw.rect(panel, bar_color, bar_rect, border_radius=3)
+
+            if is_chosen:
+                pygame.draw.rect(panel, BAR_CHOSEN_BORDER, track_rect, width=1, border_radius=3)
+
+            # advantage label under the bar (right side)
+            adv_color = VALUE_COLOR_POS if advantage[i] >= 0 else VALUE_COLOR_NEG
+            adv_surf = self.font_tiny.render(f"A={advantage[i]:+.3f}", True, adv_color)
+            panel.blit(adv_surf, (PANEL_WIDTH - x_pad - adv_surf.get_width(), y + 12))
+            y += 26  # bar + advantage line + gap
+
+        y += 8
 
         # ── Divider ──
         pygame.draw.line(panel, DIVIDER_COLOR, (x_pad, y), (PANEL_WIDTH - x_pad, y))
         y += 12
 
-        # ── Max Q (greedy value estimate) ──
-        txt = self.font.render("max Q(s,·)", True, TEXT_COLOR)
-        panel.blit(txt, (x_pad, y)); y += 28
+        # ── V(s) estimate and max Q ──
         max_q = float(q.max())
         v_color = VALUE_COLOR_POS if max_q >= 0 else VALUE_COLOR_NEG
-        txt = self.font_big.render(f"{max_q:+.3f}", True, v_color)
-        panel.blit(txt, (x_pad + 20, y)); y += 50
+        vm_color = VALUE_COLOR_POS if q_mean >= 0 else VALUE_COLOR_NEG
+        txt = self.font_small.render(
+            f"V(s)≈mean Q: ", True, TEXT_COLOR
+        )
+        panel.blit(txt, (x_pad, y))
+        txt2 = self.font_small.render(f"{q_mean:+.3f}", True, vm_color)
+        panel.blit(txt2, (x_pad + txt.get_width(), y))
+        y += 22
+        txt = self.font_small.render("max Q(s,·):  ", True, TEXT_COLOR)
+        panel.blit(txt, (x_pad, y))
+        txt2 = self.font_small.render(f"{max_q:+.3f}", True, v_color)
+        panel.blit(txt2, (x_pad + txt.get_width(), y))
+        y += 30
 
         # ── Divider ──
         pygame.draw.line(panel, DIVIDER_COLOR, (x_pad, y), (PANEL_WIDTH - x_pad, y))
